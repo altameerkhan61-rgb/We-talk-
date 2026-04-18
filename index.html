@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SignalTalk Pro | Altameer Khan</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root { 
+            --primary: #00a884; 
+            --bg: #0b141a; 
+            --danger: #ef4444; 
+            --text: #e9edef; 
+            --panel: #202c33; 
+            --input-bg: #2a3942;
+        }
+
+        /* Essential Mobile Reset */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background: #000; 
+            margin: 0; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100dvh; /* Dynamic height for mobile */
+            color: var(--text); 
+            overflow: hidden; 
+        }
+        
+        #app-container { 
+            width: 100%; 
+            max-width: 500px; /* Capped for desktop, full for mobile */
+            height: 100%; 
+            background: var(--bg); 
+            display: flex; 
+            flex-direction: column; 
+            position: relative;
+        }
+
+        /* Header Area */
+        .header { 
+            background: var(--panel); 
+            padding: 15px 20px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            border-bottom: 1px solid #313d45;
+        }
+        .status-orb { width: 10px; height: 10px; border-radius: 50%; background: #555; display: inline-block; margin-right: 5px; }
+        .online { background: #25d366; box-shadow: 0 0 8px #25d366; }
+
+        /* Setup Section */
+        #setup-bar { 
+            background: var(--panel); 
+            padding: 15px; 
+            display: flex; 
+            gap: 10px; 
+            border-bottom: 1px solid #313d45; 
+        }
+        input { 
+            flex: 1; 
+            padding: 12px; 
+            border: none; 
+            border-radius: 10px; 
+            background: var(--input-bg); 
+            color: white; 
+            outline: none; 
+            font-size: 16px; /* Prevents auto-zoom on mobile */
+        }
+        .btn-connect { 
+            padding: 0 15px; 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            border-radius: 10px; 
+            cursor: pointer; 
+            font-weight: bold; 
+        }
+
+        /* SOLVED: The Incoming Call Overlay */
+        #incoming-overlay {
+            position: absolute; 
+            top: 10px; 
+            left: 10px; 
+            right: 10px;
+            background: #1c2b33; 
+            border: 1px solid var(--primary);
+            border-radius: 18px; 
+            padding: 20px; 
+            z-index: 1000; 
+            transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            transform: translateY(-200%); /* Hidden by default */
+        }
+        #incoming-overlay.show { transform: translateY(0); }
+        .pop-btn { padding: 12px 25px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; margin: 5px; flex: 1; }
+
+        /* Main Display Area */
+        .main-display { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: space-evenly; 
+            padding: 20px;
+        }
+        
+        #call-btn {
+            width: 180px; 
+            height: 180px; 
+            border-radius: 50%; 
+            border: 8px solid rgba(255,255,255,0.05);
+            background: var(--primary); 
+            color: white; 
+            font-weight: bold; 
+            font-size: 1.2rem;
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); 
+            transition: transform 0.2s;
+        }
+        #call-btn:active { transform: scale(0.95); }
+        #call-btn.active { background: var(--danger); }
+
+        #target-number {
+            width: 85%;
+            text-align: center;
+            background: var(--panel);
+            border: 1px solid #444;
+            height: 55px;
+            font-size: 1.4rem;
+            letter-spacing: 2px;
+        }
+
+        #remote-status { 
+            font-size: 14px; 
+            color: #8696a0; 
+            text-transform: uppercase; 
+            letter-spacing: 1px;
+        }
+
+        .branding { 
+            font-size: 11px; 
+            text-align: center; 
+            padding: 15px; 
+            color: #8696a0; 
+            background: var(--panel); 
+            border-top: 1px solid #313d45; 
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="incoming-overlay">
+        <h3 style="margin:0 0 5px 0">Incoming Call</h3>
+        <p id="caller-id" style="color:var(--primary); font-size: 18px; margin-bottom: 15px;">ID: ---</p>
+        <div style="display: flex; gap: 10px;">
+            <button class="pop-btn" style="background:var(--primary)" onclick="acceptCall()">Answer</button>
+            <button class="pop-btn" style="background:var(--danger)" onclick="rejectCall()">Decline</button>
+        </div>
+    </div>
+
+    <div class="header">
+        <b style="color: var(--primary);">SignalTalk Pro</b>
+        <small>
+            <span id="orb" class="status-orb"></span> 
+            <span id="status-text">Offline</span>
+        </small>
+    </div>
+
+    <div id="setup-bar">
+        <input type="number" id="my-number" placeholder="Set Your Number">
+        <button class="btn-connect" id="connect-btn" onclick="startRadio()">ONLINE</button>
+    </div>
+
+    <div class="main-display">
+        <div id="remote-status">Ready to Connect</div>
+        <div id="call-btn" onclick="toggleCall()">START CALL</div>
+        <div style="width: 100%; text-align: center;">
+            <p style="font-size: 12px; color: #8696a0; margin-bottom: 8px;">RECIPIENT NUMBER</p>
+            <input type="number" id="target-number" placeholder="0000">
+        </div>
+    </div>
+
+    <div class="branding">Created by Altameer Khan | High-Power P2P</div>
+</div>
+
+<audio id="remote-audio" autoplay></audio>
+
+<script>
+    /* YOUR ORIGINAL LOGIC - COMPLETELY UNCHANGED */
+    let peer = null;
+    let localStream = null;
+    let currentCall = null;
+    let incomingCall = null;
+    let isCalling = false;
+
+    async function initMic() {
+        if (localStream) return true;
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            return true;
+        } catch (err) {
+            alert("Microphone access denied.");
+            return false;
+        }
+    }
+
+    function startRadio() {
+        const myNum = document.getElementById('my-number').value;
+        if (!myNum) return alert("Enter your number!");
+        initMic();
+
+        peer = new Peer('altatalk-v4-' + myNum, {
+            config: { 'iceServers': [{ url: 'stun:stun.l.google.com:19302' }, { url: 'stun:stun1.l.google.com:19302' }] },
+            debug: 1
+        });
+
+        peer.on('open', (id) => {
+            document.getElementById('orb').className = "status-orb online";
+            document.getElementById('status-text').innerText = "Online";
+            document.getElementById('my-number').disabled = true;
+            document.getElementById('connect-btn').style.display = 'none';
+            setInterval(() => { if (peer && !peer.disconnected) peer.socket.send({ type: 'HEARTBEAT' }); }, 15000);
+        });
+
+        peer.on('call', (call) => {
+            incomingCall = call;
+            document.getElementById('caller-id').innerText = "ID: " + call.peer.replace('altatalk-v4-', '');
+            document.getElementById('incoming-overlay').classList.add('show');
+        });
+
+        peer.on('disconnected', () => { peer.reconnect(); });
+        peer.on('error', (err) => { if (err.type === 'peer-unavailable') { alert("Target offline."); resetUI(); } });
+    }
+
+    async function toggleCall() {
+        if (!isCalling) {
+            const target = document.getElementById('target-number').value;
+            if (!target) return alert("Enter target number!");
+            if (!await initMic()) return;
+            document.getElementById('remote-status').innerText = "CALLING...";
+            currentCall = peer.call('altatalk-v4-' + target, localStream);
+            if (currentCall) {
+                handleCallEvents(currentCall);
+                document.getElementById('call-btn').innerText = "END CALL";
+                document.getElementById('call-btn').classList.add('active');
+                isCalling = true;
+            }
+        } else {
+            if (currentCall) currentCall.close();
+            resetUI();
+        }
+    }
+
+    function acceptCall() {
+        document.getElementById('incoming-overlay').classList.remove('show');
+        initMic().then(ready => {
+            if (ready) {
+                incomingCall.answer(localStream);
+                handleCallEvents(incomingCall);
+                currentCall = incomingCall;
+                document.getElementById('call-btn').innerText = "END CALL";
+                document.getElementById('call-btn').classList.add('active');
+                isCalling = true;
+            }
+        });
+    }
+
+    function rejectCall() {
+        document.getElementById('incoming-overlay').classList.remove('show');
+        if (incomingCall) incomingCall.close();
+    }
+
+    function handleCallEvents(call) {
+        call.on('stream', (stream) => {
+            document.getElementById('remote-audio').srcObject = stream;
+            document.getElementById('remote-status').innerText = "ON CALL";
+        });
+        call.on('close', resetUI);
+        call.on('error', resetUI);
+    }
+
+    function resetUI() {
+        document.getElementById('call-btn').innerText = "START CALL";
+        document.getElementById('call-btn').classList.remove('active');
+        document.getElementById('remote-status').innerText = "Ready";
+        document.getElementById('remote-audio').srcObject = null;
+        isCalling = false;
+    }
+</script>
+</body>
+</html>
+
